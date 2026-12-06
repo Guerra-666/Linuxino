@@ -297,7 +297,29 @@ install_arch_packages() {
 
     if (( ${#missing_pkgs[@]} > 0 )); then
         info_msg "Instalando paquetes oficiales: ${missing_pkgs[*]}"
-        if ! run_cmd pacman -Syu --needed --noconfirm "${missing_pkgs[@]}"; then
+        if [[ ! -f /var/lib/pacman/sync/extra.db ]]; then
+            info_msg "Sincronizando bases de datos de pacman"
+            run_cmd pacman -Sy --noconfirm || true
+        fi
+
+        local attempt=1
+        local max_attempts=3
+        local installed=false
+
+        while (( attempt <= max_attempts )); do
+            if run_cmd pacman -S --needed --noconfirm --disable-download-timeout "${missing_pkgs[@]}"; then
+                installed=true
+                break
+            fi
+            warn_msg "Intento ${attempt}/${max_attempts} de pacman falló; reintentando..."
+            if (( attempt == 1 )); then
+                run_cmd pacman -Sy --noconfirm || true
+            fi
+            ((attempt++))
+            sleep 2
+        done
+
+        if [[ "$installed" != true ]]; then
             record_manual_error "pacman falló para: ${missing_pkgs[*]}"
             error_msg "Error al instalar paquetes con pacman. Detalles guardados en ${ERROR_LOG}."
         fi
@@ -311,7 +333,7 @@ install_arch_packages() {
         elif [[ -n "$AUR_HELPER" && -n "$TARGET_USER" ]]; then
             if ask_yes_no "¿Instalar Arduino IDE 2 desde AUR (${AUR_HELPER}: arduino-ide-bin)?"; then
                 info_msg "Instalando arduino-ide-bin con ${AUR_HELPER} como ${TARGET_USER}"
-                if ! run_as_user "$AUR_HELPER" -S --noconfirm --needed arduino-ide-bin; then
+                if ! run_as_user "$AUR_HELPER" -S --noconfirm --needed --disable-download-timeout arduino-ide-bin; then
                     warn_msg "No se pudo instalar arduino-ide-bin con ${AUR_HELPER}. El toolchain y arduino-cli siguen listos; instálalo luego con: ${AUR_HELPER} -S arduino-ide-bin"
                     record_manual_error "Falló instalación AUR: ${AUR_HELPER} -S arduino-ide-bin"
                 else

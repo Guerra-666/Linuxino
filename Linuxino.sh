@@ -297,7 +297,29 @@ install_arch_packages() {
 
     if (( ${#missing_pkgs[@]} > 0 )); then
         info_msg "Installing official packages: ${missing_pkgs[*]}"
-        if ! run_cmd pacman -Syu --needed --noconfirm "${missing_pkgs[@]}"; then
+        if [[ ! -f /var/lib/pacman/sync/extra.db ]]; then
+            info_msg "Syncing pacman package databases"
+            run_cmd pacman -Sy --noconfirm || true
+        fi
+
+        local attempt=1
+        local max_attempts=3
+        local installed=false
+
+        while (( attempt <= max_attempts )); do
+            if run_cmd pacman -S --needed --noconfirm --disable-download-timeout "${missing_pkgs[@]}"; then
+                installed=true
+                break
+            fi
+            warn_msg "pacman attempt ${attempt}/${max_attempts} failed; retrying..."
+            if (( attempt == 1 )); then
+                run_cmd pacman -Sy --noconfirm || true
+            fi
+            ((attempt++))
+            sleep 2
+        done
+
+        if [[ "$installed" != true ]]; then
             record_manual_error "pacman failed for: ${missing_pkgs[*]}"
             error_msg "Failed to install packages with pacman. Details written to ${ERROR_LOG}."
         fi
@@ -311,7 +333,7 @@ install_arch_packages() {
         elif [[ -n "$AUR_HELPER" && -n "$TARGET_USER" ]]; then
             if ask_yes_no "Install Arduino IDE 2 via AUR (${AUR_HELPER}: arduino-ide-bin)?"; then
                 info_msg "Installing arduino-ide-bin with ${AUR_HELPER} as ${TARGET_USER}"
-                if ! run_as_user "$AUR_HELPER" -S --noconfirm --needed arduino-ide-bin; then
+                if ! run_as_user "$AUR_HELPER" -S --noconfirm --needed --disable-download-timeout arduino-ide-bin; then
                     warn_msg "Could not install arduino-ide-bin via ${AUR_HELPER}. Toolchain and arduino-cli remain ready; install manually with: ${AUR_HELPER} -S arduino-ide-bin"
                     record_manual_error "AUR install failed: ${AUR_HELPER} -S arduino-ide-bin"
                 else
