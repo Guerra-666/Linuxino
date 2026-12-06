@@ -338,6 +338,7 @@ install_arch_packages() {
                     record_manual_error "Falló instalación AUR: ${AUR_HELPER} -S arduino-ide-bin"
                 else
                     success_msg "Arduino IDE 2 instalado"
+                    setup_wayland_ide_flags
                 fi
             else
                 info_msg "Omitiendo instalación gráfica de Arduino IDE"
@@ -345,6 +346,23 @@ install_arch_packages() {
         else
             warn_msg "No se detectó ayudante AUR (yay/paru) o usuario no-root; se omite Arduino IDE 2 GUI. Instálalo luego con: yay -S arduino-ide-bin"
         fi
+    fi
+}
+
+setup_wayland_ide_flags() {
+    if [[ -z "$TARGET_USER" || -z "$TARGET_HOME" ]]; then
+        return 0
+    fi
+    local flags_file="${TARGET_HOME}/.config/arduino-flags.conf"
+    if [[ ! -f "$flags_file" ]]; then
+        info_msg "Configurando ${flags_file} para compatibilidad con Wayland/Hyprland"
+        if [[ "$DRY_RUN" == true ]]; then
+            info_msg "[dry-run] Escribiría --no-sandbox y --ozone-platform-hint=auto en ${flags_file}"
+            return 0
+        fi
+        run_as_user mkdir -p "${TARGET_HOME}/.config"
+        printf '%s\n' "--no-sandbox" "--ozone-platform-hint=auto" | run_as_user tee "$flags_file" >/dev/null
+        success_msg "Creado ${flags_file}"
     fi
 }
 
