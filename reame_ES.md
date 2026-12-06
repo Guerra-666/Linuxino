@@ -1,174 +1,65 @@
+# Linuxino - Configuración Automática del Entorno Arduino en Linux
 
-
-# Linuxino - Configuración Automática de Entorno Arduino en Linux
-
-**Linuxino** es un proyecto cuyo objetivo es simplificar y automatizar la configuración del entorno de desarrollo de **Arduino** en varias distribuciones de **Linux**. Este script gestiona la instalación de dependencias, configuración de permisos y reglas **udev** para facilitar la interacción con las placas Arduino de manera eficiente y sin complicaciones.
-
-## Tabla de Contenidos
-- [Descripción](#descripción)
-- [Finalidad del Proyecto](#finalidad-del-proyecto)
-- [Características](#características)
-- [Distribuciones Compatibles](#distribuciones-compatibles)
-- [Requisitos](#requisitos)
-- [Dependencias](#dependencias)
-- [Uso](#uso)
-  - [Pasos Previos](#pasos-previos)
-  - [Ejecución](#ejecución)
-- [Cambios que Realiza el Script](#cambios-que-realiza-el-script)
-  - [Instalación de Paquetes](#instalación-de-paquetes)
-  - [Acceso al Grupo `dialout`](#acceso-al-grupo-dialout)
-  - [Creación de Reglas udev](#creación-de-reglas-udev)
-- [Comportamiento del Script](#comportamiento-del-script)
-- [Solución de Problemas](#solución-de-problemas)
-- [Contribuciones](#contribuciones)
-- [Licencia](#licencia)
-
-## Descripción
-
-**Linuxino** automatiza las tareas necesarias para configurar un entorno de desarrollo de Arduino en sistemas Linux:
-- Instalación de paquetes y dependencias necesarias.
-- Configuración de permisos para el acceso a dispositivos serie.
-- Creación de reglas **udev** para el reconocimiento automático de las placas Arduino.
-
-El objetivo principal de este script es eliminar la necesidad de configuraciones manuales, haciendo que cualquier usuario de Linux pueda preparar su sistema para trabajar con Arduino sin dificultad.
-
-## Finalidad del Proyecto
-
-El proyecto **Linuxino** fue creado para solventar los problemas más comunes que enfrentan los usuarios de Linux al configurar el entorno de desarrollo para Arduino, tales como:
-
-- **Compatibilidad de dependencias**: Evitar la búsqueda manual e instalación de paquetes necesarios.
-- **Permisos de acceso a dispositivos**: Configura automáticamente los permisos para acceder a dispositivos serie sin intervención manual.
-- **Creación de reglas udev**: El sistema reconoce y asigna permisos a las placas Arduino automáticamente cuando se conectan, eliminando la necesidad de cambiar permisos manualmente cada vez.
-- **Errores en la instalación**: En caso de que alguna parte del proceso falle, se genera un archivo de texto con los paquetes que deben ser instalados manualmente, proporcionando instrucciones claras al usuario.
-
-Este script pretende reducir la curva de aprendizaje y simplificar el uso de Arduino en Linux, asegurando que los desarrolladores puedan centrarse en la creación de proyectos en lugar de la configuración del entorno.
+**Linuxino** automatiza por completo la configuración del entorno de desarrollo **Arduino** en distribuciones Linux modernas, incluyendo **Omarchy (v4+)**, **Arch Linux**, **Debian/Ubuntu**, **Fedora** y **openSUSE**. Instala el toolchain AVR y `arduino-cli` (además de Arduino IDE 2 cuando está disponible), configura automáticamente el grupo serie correcto (`uucp` o `dialout`), crea reglas `udev` completas con `uaccess`, evita conflictos con ModemManager y BRLTTY, e inicializa el core `arduino:avr`.
 
 ## Características
 
-- **Multi-distribución**: Compatible con varias distribuciones de Linux, incluyendo Debian, Ubuntu, Arch Linux, Fedora, openSUSE, y más.
-- **Automatización completa**: Gestiona la instalación de dependencias, configuración de permisos y creación de reglas de manera automática.
-- **Control de errores**: Si algo falla, genera un archivo de texto con una lista de paquetes para instalar manualmente.
-- **Mensajes informativos**: Proporciona un feedback claro y en tiempo real durante la ejecución.
-
-## Distribuciones Compatibles
-
-El script **Linuxino** soporta las siguientes distribuciones de Linux:
-- **Debian/Ubuntu** y derivados: Utiliza `apt-get`.
-- **Arch Linux** y derivados como Manjaro: Utiliza `pacman`.
-- **Fedora**: Utiliza `dnf`.
-- **openSUSE**: Utiliza `zypper`.
-
-Para otras distribuciones, puede ser necesario instalar las dependencias manualmente o adaptar el script.
-
-## Requisitos
-
-- **Acceso root**: Necesario para instalar paquetes, modificar permisos y crear reglas **udev**.
-- **Conexión a Internet**: Requerido para descargar los paquetes necesarios.
-
-## Dependencias
-
-El script instala las siguientes dependencias:
-- **gcc-avr**
-- **avr-libc**
-- **avrdude**
-- **arduino-core**
-- **arduino** (opcional si se usa otro IDE)
+- **Soporte multi-distribución y listo para Omarchy 4**:
+  - **Omarchy / Arch Linux y derivados** (`pacman` + `yay`/`paru` para `arduino-ide-bin`, detección automática de grupos `uucp` y `lock`).
+  - **Debian / Ubuntu / Mint / Pop!_OS** (`apt-get` + respaldo oficial de `arduino-cli`, grupo `dialout`).
+  - **Fedora / RHEL** (`dnf`, grupo `dialout`).
+  - **openSUSE** (`zypper`, grupo `dialout`).
+- **Idempotente y rápido**: Omite paquetes ya instalados, membresías de grupo existentes y reglas `udev` sin cambios.
+- **Reglas `udev` completas (`/etc/udev/rules.d/99-arduino.rules`)**:
+  - Placas Arduino oficiales (`2341`, `2a03`), FTDI, WCH CH340/CH341/CH9102, Silicon Labs CP210x, Prolific PL2303, Espressif USB nativo (ESP32-S2/S3/C3/C6), Raspberry Pi Pico (RP2040/RP2350), PJRC Teensy y programadores USB AVR (`USBasp`, `AVRISP mkII`, `Atmel-ICE`, `USBtinyISP`).
+  - Incluye `TAG+="uaccess"` y `ENV{ID_MM_DEVICE_IGNORE}="1"` para acceso inmediato en sesión gráfica y evitar que ModemManager bloquee placas CDC-ACM.
+- **Mitigación inteligente de BRLTTY**: Solo actúa si BRLTTY está instalado o activo, deteniendo y enmascarando `brltty.service`, `brltty-udev.service` y `brltty.path`.
+- **Opciones CLI**: Soporta `-y`/`--yes`, `--cli-only`, `--no-core`, `--user` y `--dry-run`.
 
 ## Uso
 
-### Pasos Previos
-
-1. **Clonar el repositorio**:
-   ```bash
-   git clone https://github.com/tu-usuario/linuxino.git
-   cd linuxino
-   ```
-
-2. **Ejecutar con permisos de superusuario**:
-   Debes ejecutar el script con `sudo` para que pueda realizar todas las modificaciones necesarias en tu sistema.
-
-### Ejecución
-
-Ejecuta el script con el siguiente comando:
+### Inicio Rápido (Clonar y Ejecutar)
 
 ```bash
-sudo ./configurar_arduino.sh
+git clone https://github.com/Guerra-666/Linuxino.git
+cd Linuxino
+sudo ./Linuxino_ES.sh -y
 ```
 
-Este comando inicia el proceso automático para configurar el entorno de desarrollo Arduino en tu sistema Linux.
+> **Nota:** Para la versión en inglés, usa `sudo ./Linuxino.sh -y`.
 
-### Salida Esperada
-
-El script mostrará mensajes claros sobre cada tarea que está realizando, como:
-
-- Detectando la distribución de Linux.
-- Instalando dependencias.
-- Configurando permisos de acceso a dispositivos.
-- Creando reglas **udev**.
-
-Si ocurre un error, el script generará un archivo `linuxino-errors.txt` con instrucciones sobre cómo instalar los paquetes manualmente.
-
-## Cambios que Realiza el Script
-
-### Instalación de Paquetes
-
-Dependiendo de la distribución, **Linuxino** utiliza el gestor de paquetes correspondiente para instalar los siguientes paquetes:
-
-- **Debian/Ubuntu**:
-  ```bash
-  apt-get update && apt-get install -y gcc-avr avr-libc avrdude arduino arduino-core
-  ```
-- **Arch Linux**:
-  ```bash
-  pacman -Sy --noconfirm avr-gcc avr-libc avrdude arduino
-  ```
-- **Fedora**:
-  ```bash
-  dnf install -y avr-gcc avr-libc avrdude arduino
-  ```
-- **openSUSE**:
-  ```bash
-  zypper refresh && zypper install -y gcc-avr avr-libc avrdude arduino
-  ```
-
-### Acceso al Grupo `dialout`
-
-El script añade al usuario actual al grupo `dialout`, permitiendo la comunicación con dispositivos serie sin necesidad de ajustes manuales:
+### Ejecución Remota en Una Línea
 
 ```bash
-usermod -aG dialout "$SUDO_USER"
+curl -fsSL https://raw.githubusercontent.com/Guerra-666/Linuxino/master/Linuxino_ES.sh | sudo bash -s -- -y
 ```
 
-### Creación de Reglas udev
+### Opciones Disponibles
 
-Crea reglas **udev** para que las placas Arduino sean reconocidas automáticamente al conectarse al puerto USB:
+| Opción | Descripción |
+| :--- | :--- |
+| `-y`, `--yes` | Modo desatendido (acepta los valores por defecto automáticamente) |
+| `--no-ide`, `--cli-only` | Instala solo el toolchain AVR + `arduino-cli` + permisos (sin IDE gráfico) |
+| `--no-core` | Omite la instalación del core `arduino:avr` vía `arduino-cli` |
+| `--user USUARIO` | Define explícitamente el usuario destino para grupos y `arduino-cli` |
+| `--dry-run` | Simula todo el proceso sin modificar el sistema |
+| `-h`, `--help` | Muestra la ayuda y sale |
+
+### Aplicar Cambios de Grupo
+
+Gracias a `TAG+="uaccess"` en `/etc/udev/rules.d/99-arduino.rules`, las aplicaciones de escritorio suelen tener acceso inmediato al conectar la placa. Para terminales ya abiertas, cierra sesión y vuelve a entrar, o ejecuta:
 
 ```bash
-# Arduino Uno
-SUBSYSTEM=="tty", ATTRS{idVendor}=="2341", ATTRS{idProduct}=="0043", MODE="0666", GROUP="dialout"
+newgrp uucp    # Omarchy / Arch Linux
+# o
+newgrp dialout # Debian / Ubuntu / Fedora / openSUSE
 ```
-
-## Comportamiento del Script
-
-Durante su ejecución, **Linuxino**:
-- Detecta la distribución y utiliza el gestor de paquetes adecuado.
-- Añade al usuario al grupo `dialout`.
-- Crea reglas **udev** para dispositivos Arduino.
 
 ## Solución de Problemas
 
-Si el script falla, verifica lo siguiente:
-- Revisa el archivo `linuxino-errors.txt` para detalles sobre paquetes que podrían requerir instalación manual.
-- Asegúrate de haber cerrado sesión y vuelto a iniciarla para que los cambios en los grupos surtan efecto.
-
-## Contribuciones
-
-Las contribuciones son bienvenidas. Haz un **fork** del proyecto y envía un **pull request** si deseas mejorar el script.
+- Si ocurre algún fallo al instalar paquetes, revisa el archivo `linuxino-errors.txt` en el directorio de ejecución.
+- Verifica que tu placa sea detectada en `/dev/ttyUSB*` o `/dev/ttyACM*` ejecutando `arduino-cli board list`.
 
 ## Licencia
 
-Este proyecto está licenciado bajo la [MIT License](https://opensource.org/licenses/MIT) - consulta el archivo LICENSE para más detalles.
-
---- 
-
-Este README incluye todos los detalles mencionados y ajusta la información para adaptarse al proyecto **Linuxino**.
+Este proyecto está licenciado bajo la [MIT License](https://opensource.org/licenses/MIT).

@@ -9,13 +9,13 @@ name: Linting y Análisis de Código Shell
 # Define los EVENTOS que activan o ejecutan este workflow.
 # ==============================================================================
 on:
-  # Se dispara al hacer "git push" a la rama principal (main)
+  # Se dispara al hacer "git push" a las ramas principales (main / master)
   push:
-    branches: [ "main" ]
+    branches: [ "main", "master" ]
 
-  # Se dispara cuando se crea o actualiza un Pull Request a la rama main
+  # Se dispara cuando se crea o actualiza un Pull Request a main / master
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "master" ]
 
   # Permite ejecutar este workflow manualmente desde el botón "Run workflow"
   workflow_dispatch:
@@ -71,4 +71,4 @@ jobs:
       - name: 4. Analizar código con ShellCheck
         run: |
           echo "Ejecutando linter ShellCheck..."
-          shellcheck -e SC2162 Linuxino.sh Linuxino_ES.sh
+          shellcheck Linuxino.sh Linuxino_ES.sh
